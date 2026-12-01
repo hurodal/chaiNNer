@@ -71,6 +71,7 @@ export const DropDownInput = memo(
                     <TabList
                         isDisabled={isLocked}
                         options={input.options}
+                        testCondition={testCondition}
                         value={value}
                         onChange={setValue}
                     />

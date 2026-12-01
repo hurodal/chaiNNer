@@ -70,7 +70,7 @@ export interface InputOption {
     readonly type?: ExpressionJson;
     readonly condition?: Condition | null;
 }
-export type FileInputKind = 'image' | 'pth' | 'pt' | 'video' | 'bin' | 'param' | 'onnx';
+export type FileInputKind = 'image' | 'pth' | 'pt' | 'video' | 'bin' | 'param' | 'onnx' | 'icc';
 export type DropDownStyle = 'dropdown' | 'checkbox' | 'tabs' | 'icons' | 'anchor';
 export interface DropdownGroup {
     readonly label?: string | null;

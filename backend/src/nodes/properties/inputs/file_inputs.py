@@ -14,6 +14,7 @@ from .label import LabelStyle
 
 FileInputKind = (
     Literal["bin"]
+    | Literal["icc"]
     | Literal["image"]
     | Literal["onnx"]
     | Literal["param"]
@@ -77,6 +78,17 @@ def ImageFileInput(primary_input: bool = False) -> FileInput:
         label="Image File",
         file_kind="image",
         filetypes=get_available_image_formats(),
+        has_handle=False,
+        primary_input=primary_input,
+    )
+
+
+def IccFileInput(primary_input: bool = False) -> FileInput:
+    """Input for submitting a local ICC color profile file"""
+    return FileInput(
+        label="ICC Profile File",
+        file_kind="icc",
+        filetypes=[".icc", ".icm"],
         has_handle=False,
         primary_input=primary_input,
     )
