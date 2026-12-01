@@ -147,6 +147,49 @@ The following groups are currently supported:
     ]
     ```
 
+    Inputs inside a conditional group are still validated by the backend when they are hidden. An input that has a default value (e.g. `EnumInput`, `BoolInput`, or a `NumberInput` with a default) is not a problem, because the application stores the default value when the node is created. An input that has **no** default value, e.g. a `FileInput`, has no value while it is hidden, and the backend would reject it as missing. Make such an input optional with `.make_optional()`, add `| None` to the type hint of the argument, and check for `None` in the node function:
+
+    ```python
+    if_enum_group(0, Format.B)(
+        FileInput("File", "icc", [".icc"]).make_optional(),
+    ),
+    ```
+
+-   **Enabled** \
+    `enabled_if_group` works like `if_group`, but when the condition is not met, the inputs are not hidden. They are shown greyed out and cannot be changed. This is useful when the user should see that an option exists, and why it is not available right now. E.g. the Save Image node shows its "Embed ICC Profile" checkbox greyed out and unchecked when the image has no ICC profile.
+
+    The stored value of a disabled input is not changed, so it comes back when the condition is met again. Since a disabled input still has its value, the node function has to ignore the value of options that are not available.
+
+    The condition can be any condition that `if_group` supports, including `Condition.type`, which checks the type of a (connected) input.
+
+    Example:
+
+    ```python
+    from nodes.groups import Condition, enabled_if_group
+    from nodes.properties.inputs import BoolInput, EnumInput
+
+    # inside @node_group.register(...)
+    inputs = [
+        EnumInput(Format, "Format", default=Format.A).with_id(0),
+        enabled_if_group(Condition.enum(0, Format.B))(
+            # shown always, but only editable if B is selected
+            BoolInput("Smooth", default=True),
+        ),
+    ]
+    ```
+
+    Currently, only dropdown-style inputs are shown disabled, which are `EnumInput`, `BoolInput` and `DropDownInput`. Other kinds of inputs inside an enabled group are shown as usual.
+
+    Single options of an `EnumInput` can also be disabled depending on a condition with the `conditions` argument. Options whose condition is not met are greyed out in dropdowns and tab lists, and if the selected option becomes unavailable, the first available one is selected.
+
+    ```python
+    EnumInput(
+        Mode,
+        conditions={Mode.CONVERT: Condition.type(1, "IccProfile { size: int(1..) }")},
+        preferred_style="tabs",
+    )
+    ```
+
 -   **Seed** \
     This group is a wrapper around the `SeedInput` to change its visual appearance for better useability.
 

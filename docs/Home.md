@@ -18,6 +18,8 @@ This wiki serves as a comprehensive guide to ChaiNNer, a visual programming lang
 
 **[[07--FAQ]]** - *Answers to frequently asked questions about ChaiNNer, including feature requests and usage scenarios.*
 
+**[[08--ICC-Color-Management]]** - *How to read, assign, convert and embed ICC color profiles, with common workflows and limitations.*
+
 ## Additional Resources
 
 For more information, check out the individual sections linked above. If you have any questions or need further assistance, feel free to reach out to the community in [discord](https://discord.gg/pzvAKPKyHM) or [open an issue](https://github.com/chaiNNer-org/chaiNNer/issues) on the GitHub repository.

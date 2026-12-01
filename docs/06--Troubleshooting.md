@@ -55,3 +55,11 @@
 ## Integrated Python downloaded, but failed to start up after installing dependencies
 
 - If you are on an older macOS version, such as any version below 10.15, this is unavoidable and you currently cannot use chaiNNer. This is due to a dependency (opencv) that we simply cannot work around at this time.
+
+## Building from source: `npm run package` finishes without errors, but there is no `out` folder
+
+- This was seen with Node.js 26 (v26.14.0, on Windows). The command printed `Finalizing package` and then ended with exit code 0, without creating the `out` folder or the executable. We have not found the cause. Using Node.js 22 (LTS, v22.23.5) created the package correctly.
+
+- Check your Node.js version with `node --version`, and use an LTS release if you are on a newer one. A version manager such as [nvm](https://github.com/nvm-sh/nvm) (or [nvm-windows](https://github.com/coreybutler/nvm-windows)) lets you switch versions without uninstalling anything.
+
+- To see whether the build really worked, check that the `out` folder exists and contains the executable. Do not rely only on the exit code: if you pipe the output of `npm run package` into another command, the exit code you see is the one of that other command.
