@@ -15,6 +15,16 @@ def if_enum_group(enum: int, condition: EnumValues):
     return if_group(Condition.enum(enum, condition))
 
 
+def enabled_if_group(condition: Condition):
+    """
+    Like `if_group`, but when the condition is not met, the inputs are not hidden.
+    They are shown greyed out and cannot be changed.
+    """
+    return group(
+        "conditional", {"condition": condition.to_json(), "disableInstead": True}
+    )
+
+
 def required(condition: Condition | None = None):
     """
     Given generic inputs (meaning of kind "generic") that are optional, this group marks them as

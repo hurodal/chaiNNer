@@ -10,16 +10,27 @@ interface InputContextState {
      * they have a connection.
      */
     conditionallyInactive: boolean;
+    /**
+     * Whether the input is shown greyed out and cannot be changed, because the
+     * condition of its group is not met (see `enabled_if_group`).
+     */
+    disabled?: boolean;
 }
 
 export const InputContext = createContext<Readonly<InputContextState>>({
     conditionallyInactive: false,
+    disabled: false,
 });
 
 export const WithInputContext = memo(
-    ({ conditionallyInactive, children }: React.PropsWithChildren<InputContextState>) => {
+    ({
+        conditionallyInactive,
+        disabled = false,
+        children,
+    }: React.PropsWithChildren<InputContextState>) => {
         const value = useMemoObject<InputContextState>({
             conditionallyInactive,
+            disabled,
         });
 
         return <InputContext.Provider value={value}>{children}</InputContext.Provider>;

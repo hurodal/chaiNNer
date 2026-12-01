@@ -11,7 +11,7 @@ from PIL import Image
 
 from api import KeyInfo, Lazy
 from logger import logger
-from nodes.groups import Condition, if_enum_group, if_group
+from nodes.groups import Condition, enabled_if_group, if_enum_group, if_group
 from nodes.impl.dds.format import (
     BC7_FORMATS,
     BC123_FORMATS,
@@ -22,6 +22,13 @@ from nodes.impl.dds.format import (
     to_dxgi,
 )
 from nodes.impl.dds.texconv import save_as_dds
+from nodes.impl.icc import (
+    IccProfileData,
+    convert_to_srgb,
+    embed_icc_in_file,
+    srgb_profile,
+    supports_icc_check,
+)
 from nodes.impl.image_utils import cv_save_image, to_uint8, to_uint16
 from nodes.properties.inputs import (
     BoolInput,
@@ -29,6 +36,7 @@ from nodes.properties.inputs import (
     DropDownGroup,
     DropDownInput,
     EnumInput,
+    IccProfileInput,
     ImageInput,
     RelativePathInput,
     SliderInput,
@@ -65,6 +73,15 @@ IMAGE_FORMAT_LABELS: dict[ImageFormat, str] = {
     ImageFormat.DDS: "DDS",
     ImageFormat.AVIF: "AVIF",
 }
+
+
+ICC_FORMATS = (
+    ImageFormat.PNG,
+    ImageFormat.JPG,
+    ImageFormat.TIFF,
+    ImageFormat.WEBP,
+    ImageFormat.AVIF,
+)
 
 
 class JpegSubsampling(Enum):
@@ -302,6 +319,37 @@ def DdsMipMapsDropdown() -> DropDownInput:
                 },
             ).with_id(17)
         ),
+        IccProfileInput()
+        .with_id(19)
+        .make_optional()
+        .with_docs(
+            "An optional ICC color profile, e.g. the one from the `ICC Profile` output of `Load Image`.",
+            "It is only embedded if `Embed ICC Profile` is enabled.",
+        ),
+        # Only enabled if the image has a profile that is not sRGB.
+        enabled_if_group(
+            Condition.type(19, "IccProfile { size: int(1..), isSrgb: 0 }")
+        )(
+            BoolInput("Convert to sRGB", default=False)
+            .with_id(21)
+            .with_docs(
+                "Convert the colors of the image from the color space of its ICC profile to sRGB.",
+                "This option is only available if the image has an embedded ICC profile (connected to the `ICC Profile` input) and that profile is not sRGB. If `Embed ICC Profile` is also enabled, an sRGB profile will be embedded.",
+            ),
+        ),
+        # Only shown for formats that can store an ICC profile, and only enabled if the
+        # image has one.
+        if_group(Condition.enum(4, ICC_FORMATS))(
+            enabled_if_group(Condition.type(19, "IccProfile { size: int(1..) }"))(
+                BoolInput("Embed ICC Profile", default=True)
+                .with_id(20)
+                .with_docs(
+                    "Embed the ICC color profile of the image into the saved image. This keeps the colors looking the same as in the original image.",
+                    "This option is only available if the image has an embedded ICC profile (connected to the `ICC Profile` input).",
+                    "Supported formats: PNG, JPG, TIFF, WEBP and AVIF.",
+                ),
+            ),
+        ),
         BoolInput("Skip existing files", default=False)
         .with_id(1000)
         .with_docs(
@@ -333,6 +381,9 @@ def save_image_node(
     dds_mipmap_levels: int,
     dds_separate_alpha: bool,
     avif_chroma_subsampling: AvifSubsampling,
+    icc_profile: IccProfileData | None,
+    convert_srgb: bool,
+    embed_icc: bool,
     skip_existing_files: bool,
 ) -> None:
     full_path = get_full_path(base_directory, relative_path, filename, image_format)
@@ -347,6 +398,29 @@ def save_image_node(
 
     logger.debug("Writing image to path: %s", full_path)
     img = lazy_image.value
+
+    # The checkboxes are greyed out when the image has no profile, but their stored
+    # values can still be True. So only honor them if there is a profile.
+    if icc_profile is not None and icc_profile.size == 0:
+        icc_profile = None
+
+    if convert_srgb and icc_profile is not None and not icc_profile.is_srgb:
+        channels = get_h_w_c(img)[2]
+        if supports_icc_check(icc_profile, channels):
+            img = convert_to_srgb(img, icc_profile)
+            # the colors are sRGB now, so the profile has to be sRGB too
+            icc_profile = srgb_profile()
+        else:
+            logger.warning(
+                "Cannot convert to sRGB: the ICC profile color space (%s) does not"
+                " match the image (%s channels).",
+                icc_profile.color_space.strip(),
+                channels,
+            )
+
+    icc_to_embed = icc_profile if embed_icc else None
+    if image_format not in ICC_FORMATS:
+        icc_to_embed = None
 
     # DDS files are handled separately
     if image_format == ImageFormat.DDS:
@@ -381,6 +455,19 @@ def save_image_node(
             args["subsampling"] = avif_chroma_subsampling.value
 
         channels = get_h_w_c(img)[2]
+        if icc_to_embed is not None:
+            if icc_to_embed.size == 0:
+                logger.warning("The image has no ICC profile to embed. Skipping.")
+            elif not supports_icc_check(icc_to_embed, channels):
+                logger.warning(
+                    "The ICC profile color space (%s) does not match the image"
+                    " (%s channels). Not embedding it.",
+                    icc_to_embed.color_space.strip(),
+                    channels,
+                )
+            else:
+                args["icc_profile"] = icc_to_embed.data
+
         if channels == 1:
             # PIL supports grayscale images just fine, so we don't need to do any conversion
             pass
@@ -437,6 +524,10 @@ def save_image_node(
             pass
 
         cv_save_image(full_path, img, params)
+
+        if icc_to_embed is not None:
+            h, w, c = get_h_w_c(img)
+            embed_icc_in_file(full_path, image_format.extension, icc_to_embed, w, h, c)
 
 
 def get_full_path(

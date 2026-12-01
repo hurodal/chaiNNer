@@ -7,9 +7,29 @@ import { someInput } from './util';
 export const ConditionalGroup = memo(
     ({ inputs, nodeState, group, ItemRenderer }: GroupProps<'conditional'>) => {
         const { testCondition } = nodeState;
-        const { condition } = group.options;
+        const { condition, disableInstead } = group.options;
 
         const isEnabled = useMemo(() => testCondition(condition), [condition, testCondition]);
+
+        if (!isEnabled && disableInstead) {
+            // keep the inputs visible, but greyed out
+            return (
+                <>
+                    {inputs.map((item) => (
+                        <WithInputContext
+                            disabled
+                            conditionallyInactive={false}
+                            key={getUniqueKey(item)}
+                        >
+                            <ItemRenderer
+                                item={item}
+                                nodeState={nodeState}
+                            />
+                        </WithInputContext>
+                    ))}
+                </>
+            );
+        }
 
         if (isEnabled) {
             return (

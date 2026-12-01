@@ -52,6 +52,9 @@ struct Image {
     channels: int(1..),
 }
 struct Color { channels: int(1..) }
+// an embedded ICC color profile. size is 0 if there is none.
+// isSrgb is 1 if the profile is sRGB.
+struct IccProfile { size: uint, isSrgb: 0 | 1 }
 
 struct Video;
 

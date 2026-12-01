@@ -1,5 +1,6 @@
 from .file_outputs import *
 from .generic_outputs import *
+from .icc_outputs import *
 from .numpy_outputs import *
 
 try:

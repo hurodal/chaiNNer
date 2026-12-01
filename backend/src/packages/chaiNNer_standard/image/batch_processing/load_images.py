@@ -8,10 +8,12 @@ from wcmatch import glob
 
 from api import Generator, IteratorOutputInfo
 from nodes.groups import Condition, if_group
+from nodes.impl.icc import IccProfileData
 from nodes.impl.image_formats import get_available_image_formats
 from nodes.properties.inputs import BoolInput, DirectoryInput, NumberInput, TextInput
 from nodes.properties.outputs import (
     DirectoryOutput,
+    IccProfileOutput,
     ImageOutput,
     NumberOutput,
     TextOutput,
@@ -95,9 +97,10 @@ def list_glob(directory: Path, globexpr: str, ext_filter: list[str]) -> list[Pat
         TextOutput("Subdirectory Path"),
         TextOutput("Name"),
         NumberOutput("Index", output_type="min(uint, max(0, IterOutput0.length - 1))"),
+        IccProfileOutput("ICC Profile"),
     ],
     iterator_outputs=IteratorOutputInfo(
-        outputs=[0, 2, 3, 4],
+        outputs=[0, 2, 3, 4, 5],
         length_type="if Input4 { min(uint, Input5) } else { uint }",
     ),
     kind="generator",
@@ -111,12 +114,12 @@ def load_images_node(
     use_limit: bool,
     limit: int,
     fail_fast: bool,
-) -> tuple[Generator[tuple[np.ndarray, str, str, int]], Path]:
+) -> tuple[Generator[tuple[np.ndarray, str, str, int, IccProfileData]], Path]:
     def load_image(path: Path, index: int):
-        img, img_dir, basename = load_image_node(path)
+        img, img_dir, basename, icc = load_image_node(path)
         # Get relative path from root directory passed by Iterator directory input
         rel_path = os.path.relpath(img_dir, directory)
-        return img, rel_path, basename, index
+        return img, rel_path, basename, index, icc
 
     supported_filetypes = get_available_image_formats()
 

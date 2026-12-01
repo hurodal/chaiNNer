@@ -1,6 +1,8 @@
 import { QuestionIcon } from '@chakra-ui/icons';
 import { Tooltip } from '@chakra-ui/react';
 import { memo, useCallback } from 'react';
+import { useContext } from 'use-context-selector';
+import { InputContext } from '../../contexts/InputContext';
 import { useValidDropDownValue } from '../../hooks/useValidDropDownValue';
 import { Markdown } from '../Markdown';
 import { AnchorSelector } from './elements/AnchorSelector';
@@ -14,8 +16,10 @@ import { InputProps } from './props';
 type DropDownInputProps = InputProps<'dropdown', string | number>;
 
 export const DropDownInput = memo(
-    ({ value, setValue, input, isLocked, testCondition }: DropDownInputProps) => {
+    ({ value, setValue, input, isLocked: isLockedProp, testCondition }: DropDownInputProps) => {
         const { options, def, label, preferredStyle, groups, hint, description } = input;
+        const { disabled } = useContext(InputContext);
+        const isLocked = isLockedProp || !!disabled;
 
         // eslint-disable-next-line no-param-reassign
         value = useValidDropDownValue(value, setValue, input);
@@ -51,7 +55,9 @@ export const DropDownInput = memo(
                         isDisabled={isLocked}
                         label={label}
                         no={options[1]}
-                        value={value}
+                        // while the group is disabled (see `enabled_if_group`), the checkbox
+                        // is shown unchecked. The stored value is not changed.
+                        value={disabled ? options[1].value : value}
                         yes={options[0]}
                         onChange={setValue}
                     />

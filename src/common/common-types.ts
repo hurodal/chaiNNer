@@ -228,6 +228,11 @@ interface ConditionalGroup extends GroupBase {
     readonly kind: 'conditional';
     readonly options: {
         readonly condition: Condition;
+        /**
+         * If true, the inputs of this group are shown greyed out and disabled while the
+         * condition is not met, instead of being hidden.
+         */
+        readonly disableInstead?: boolean;
     };
 }
 interface RequiredGroup extends GroupBase {

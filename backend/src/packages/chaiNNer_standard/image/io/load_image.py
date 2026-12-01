@@ -17,8 +17,14 @@ from nodes.impl.image_formats import (
     get_opencv_formats,
     get_pil_formats,
 )
+from nodes.impl.icc import IccProfileData, read_icc_profile
 from nodes.properties.inputs import ImageFileInput
-from nodes.properties.outputs import DirectoryOutput, FileNameOutput, LargeImageOutput
+from nodes.properties.outputs import (
+    DirectoryOutput,
+    FileNameOutput,
+    IccProfileOutput,
+    LargeImageOutput,
+)
 from nodes.utils.utils import get_h_w_c, split_file_path
 
 from .. import io_group
@@ -165,10 +171,14 @@ valid_formats = get_available_image_formats()
         .suggest(),
         DirectoryOutput("Directory", of_input=0),
         FileNameOutput("Name", of_input=0),
+        IccProfileOutput("ICC Profile").with_docs(
+            "The ICC color profile embedded in the image file, if any. Connect it to"
+            " the `ICC Profile` input of `Save Image` to embed it in the saved image."
+        ),
     ],
     side_effects=True,
 )
-def load_image_node(path: Path) -> tuple[np.ndarray, Path, str]:
+def load_image_node(path: Path) -> tuple[np.ndarray, Path, str, IccProfileData]:
     logger.debug("Reading image from path: %s", path)
 
     dirname, basename, _ = split_file_path(path)
@@ -192,4 +202,4 @@ def load_image_node(path: Path) -> tuple[np.ndarray, Path, str]:
             f'The image "{path}" you are trying to read cannot be read by chaiNNer.'
         )
 
-    return img, dirname, basename
+    return img, dirname, basename, read_icc_profile(path)
