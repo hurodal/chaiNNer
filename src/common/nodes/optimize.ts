@@ -118,17 +118,24 @@ const removeSideEffectFreeNodes: Optimization = ({ nodes, edges }, { schemata })
         },
     };
 };
-const removePassthroughNodes: Optimization = ({ nodes, edges }, { passthrough }) => {
+const removePassthroughNodes: Optimization = ({ nodes, edges }, { passthrough, schemata }) => {
     const inputToOutputMap = new Map<string, string>();
+    // The outputs of skipped nodes that pass an optional input through.
+    const optionalPassthroughOutputs = new Set<string>();
     for (const node of nodes) {
         if (node.data.isPassthrough) {
             const info = passthrough.get(node.data.schemaId);
             if (info) {
+                const { inputs } = schemata.get(node.data.schemaId);
                 for (const [outputId, inputId] of info.mapping) {
+                    const sourceHandle = stringifySourceHandle({ nodeId: node.id, outputId });
                     inputToOutputMap.set(
                         stringifyTargetHandle({ nodeId: node.id, inputId }),
-                        stringifySourceHandle({ nodeId: node.id, outputId })
+                        sourceHandle
                     );
+                    if (inputs.find((i) => i.id === inputId)?.optional) {
+                        optionalPassthroughOutputs.add(sourceHandle);
+                    }
                 }
             }
         }
@@ -148,6 +155,19 @@ const removePassthroughNodes: Optimization = ({ nodes, edges }, { passthrough })
             }
         }
     }
+
+    // If the optional input of a skipped node is not connected, there is nothing to pass
+    // through. The edges leaving that output are removed, so the inputs they were connected
+    // to are left without a value (they are optional, too). If these edges stayed, the
+    // skipped node would still have to be executed to produce that output.
+    const withoutValue = new Set<string>();
+    for (const handle of optionalPassthroughOutputs) {
+        if (!sourceHandleRemapping.has(handle)) {
+            withoutValue.add(handle);
+        }
+    }
+    // eslint-disable-next-line no-param-reassign
+    edges = edges.filter((e) => !(e.sourceHandle && withoutValue.has(e.sourceHandle)));
 
     // change edges to skip passthrough nodes
     const newEdges = edges.map((e): E => {
