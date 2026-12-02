@@ -28,13 +28,14 @@ Both have an **ICC Profile** output with the profile that is embedded in the ima
 | **Rendering Intent** | Only when converting. Perceptual, Relative Colorimetric, Saturation or Absolute Colorimetric. |
 | **Black Point Compensation** | Only when converting. Greyed out with Absolute Colorimetric, where it has no meaning. |
 | **High Quality Processing** | Only when converting. See [Precision and speed](#precision-and-speed). |
-| **Skip If Image Has Profile** | Only when assigning. If the image already has a profile, it keeps its own and passes through unchanged. |
-| **Skip If Image Has No Profile** | Only when converting. If the image has no profile, it passes through unchanged (and without a profile) instead of failing with an error. |
-| **Skip Node** | Always available. The image and its profile pass through unchanged, whatever the other options are. |
+| **Omitir si ya tiene perfil** | Only when assigning ("skip if the image already has a profile"). If the image already has a profile, it keeps its own and passes through unchanged. |
+| **Omitir si no hay perfil** | Only when converting ("skip if the image has no profile"). If the image has no profile, it passes through unchanged (and without a profile) instead of failing with an error. |
 
 The node has two outputs: the image, and the **ICC Profile** of the resulting image, which you can connect to `Save Image` or to another `Color Management` node.
 
-The **Skip** options are meant for batches, where only some of the images need processing. A skipped image keeps its own profile, or none if it had none, and its channels (so a skipped conversion to a gray profile does not turn the image to grayscale). A skipped node does not do any work and does not check the other options, so it does not fail because of, for example, an ICC file that was not selected.
+The two **Omitir** options are meant for batches, where only some of the images need processing. A skipped image keeps its own profile, or none if it had none, and its channels (so a skipped conversion to a gray profile does not turn the image to grayscale). A skipped image does not get any work done and the other options are not checked, so it does not fail because of, for example, an ICC file that was not selected.
+
+To turn the whole node off, use the button in the bottom-left corner of the node and choose **Skip**. The image and its profile then pass through the node, as if it was not there. (**Disable** does something else: it also disables everything that comes after the node.) If the node has no profile connected to `Image Profile`, nothing is connected to the `ICC Profile` input of the next node either.
 
 **Assign Profile** only labels the image with the profile. The pixel values do not change, but the image will look different, because the same values now mean other colors. If the image already had a profile, it is replaced. Use it to fix an image that was saved with the wrong profile, or to give a profile to an image that has none.
 
@@ -44,7 +45,7 @@ The **Skip** options are meant for batches, where only some of the images need p
 Load Image ─► Color Management (Assign: sRGB) ─► Color Management (Convert: Adobe RGB)
 ```
 
-(The first node can have **Skip If Image Has Profile** checked, so that it only assigns the profile to images that do not have one.)
+(The first node can have **Omitir si ya tiene perfil** checked, so that it only assigns the profile to images that do not have one.)
 
 The image and the `ICC Profile` output of the first node go to the second one. An image that already is in the profile it is converted to passes through unchanged. This is checked by what the profiles describe (primaries and tone curves), not by the file, so the sRGB profile of a photo and the built-in sRGB profile count as the same.
 
@@ -86,8 +87,8 @@ A profile that does not match the image (e.g. an RGB profile for a grayscale ima
 
 **Batch.** The same works with `Load Images`. If some of the images have no profile, `Convert to Profile` fails for those, because it does not know their profile. You have two ways around it:
 
-- Check **Skip If Image Has No Profile**, to convert the images that have a profile and let the others pass unchanged.
-- Give the images without a profile the one they are in with a first `Color Management` node set to **Assign Profile** with **Skip If Image Has Profile** checked (it only touches the images that have none), and convert with a second one.
+- Check **Omitir si no hay perfil**, to convert the images that have a profile and let the others pass unchanged.
+- Give the images without a profile the one they are in with a first `Color Management` node set to **Assign Profile** with **Omitir si ya tiene perfil** checked (it only touches the images that have none), and convert with a second one.
 
 ## Precision and speed
 

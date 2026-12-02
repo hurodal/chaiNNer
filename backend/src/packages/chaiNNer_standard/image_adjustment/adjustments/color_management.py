@@ -69,7 +69,8 @@ class RenderingIntent(Enum):
         "- **Assign Profile** only labels the image with the profile. The pixel values do not change, but the image will look different, because the same values now mean other colors. If the image already had a profile, it is replaced.",
         "- **Convert to Profile** changes the pixel values so that the colors look the same in the new profile. It needs to know the profile the image is in, so it is only available if the image has one. If it has none, first use **Assign Profile** to give it one, and connect the `ICC Profile` output to the `Image Profile` input of another `Color Management` node.",
         "If the image already is in the profile it is converted to, it passes through unchanged.",
-        "The **Skip** options let images pass through unchanged, which is useful for batches where only some of the images need processing. A skipped image keeps its own profile (or none).",
+        "The **Omitir** options let images pass through unchanged, which is useful for batches where only some of the images need processing. A skipped image keeps its own profile (or none).",
+        "To turn the node off completely, use the skip mode of the button in the bottom-left corner of the node (Enable / Disable / Skip). A skipped node lets the image and its profile pass through.",
         "Connect the `ICC Profile` output to the `ICC Profile` input of `Save Image` to embed the profile in the saved file.",
         "Supported are RGB and grayscale profiles. CMYK profiles, and images with indexed colors, Lab, HSL or web colors are not supported.",
     ],
@@ -138,10 +139,10 @@ class RenderingIntent(Enum):
             IccFileInput().with_id(4).make_optional()
         ),
         if_enum_group(2, ColorMode.ASSIGN)(
-            BoolInput("Skip If Image Has Profile", default=False)
+            BoolInput("Omitir si ya tiene perfil", default=False)
             .with_id(9)
             .with_docs(
-                "If the image already has an ICC profile, keep it and do not assign the new one. The image passes through unchanged.",
+                "Skip if the image already has a profile: if the image already has an ICC profile, keep it and do not assign the new one. The image passes through unchanged.",
                 "Use it in batches to give a profile only to the images that have none.",
             ),
         ),
@@ -190,48 +191,43 @@ class RenderingIntent(Enum):
                 "For images with 8 bits per channel the difference is not visible (below 0.01 of 255). It can matter for images with 16 bits or floating point values that went through other nodes, and when you convert several times in a row: the lookup tables round values to 1/65535.",
                 "It has no effect on profiles that use lookup tables (they are converted with LittleCMS), or if the image already is in the profile it is converted to.",
             ),
-            BoolInput("Skip If Image Has No Profile", default=False)
+            BoolInput("Omitir si no hay perfil", default=False)
             .with_id(8)
             .with_docs(
-                "If the image has no ICC profile, let it pass through unchanged (and without a profile) instead of failing with an error.",
+                "Skip if the image has no profile: if the image has no ICC profile, let it pass through unchanged (and without a profile) instead of failing with an error.",
                 "Use it in batches where only some of the images have a profile.",
             ),
-        ),
-        BoolInput("Skip Node", default=False)
-        .with_id(10)
-        .with_docs(
-            "Do nothing: the image and its profile pass through unchanged, whatever the other options are. This is a quick way to turn the node off without disconnecting it.",
         ),
     ],
     outputs=[
         ImageOutput(
             size_as=0,
             image_type=navi.Image(
-                # A skipped image keeps its channels, so with the "skip" options the
-                # result can also be the channels of the input.
-                # Input10: Skip Node, Input8: Skip If Image Has No Profile
+                # A skipped image keeps its channels, so with "Omitir si no hay perfil"
+                # (Input8) the result can also be the channels of the input.
                 channels="""
-                    if Input10 { Input0.channels } else {
-                        match Input2 {
-                            ColorMode::Assign => Input0.channels,
-                            ColorMode::Convert => match Input3 {
-                                TargetProfile::Gray22 | TargetProfile::Gray18 | TargetProfile::Sgray => if Input8 { 1 | Input0.channels } else { 1 },
-                                TargetProfile::Custom => 1 | 3 | 4,
-                                _ => if Input8 {
-                                    match Input0.channels { 4 => 4, _ => 3 } | Input0.channels
-                                } else {
-                                    match Input0.channels { 4 => 4, _ => 3 }
-                                }
+                    match Input2 {
+                        ColorMode::Assign => Input0.channels,
+                        ColorMode::Convert => match Input3 {
+                            TargetProfile::Gray22 | TargetProfile::Gray18 | TargetProfile::Sgray => if Input8 { 1 | Input0.channels } else { 1 },
+                            TargetProfile::Custom => 1 | 3 | 4,
+                            _ => if Input8 {
+                                match Input0.channels { 4 => 4, _ => 3 } | Input0.channels
+                            } else {
+                                match Input0.channels { 4 => 4, _ => 3 }
                             }
                         }
                     }
                     """
             ),
             assume_normalized=True,
-        ),
-        IccProfileOutput("ICC Profile").with_docs(
-            "The profile of the resulting image."
-        ),
+        )
+        # When the node is skipped with the button in its corner, the image and the
+        # profile pass through. Both outputs need a mapping for that mode to exist.
+        .as_passthrough_of(0),
+        IccProfileOutput("ICC Profile")
+        .with_docs("The profile of the resulting image.")
+        .as_passthrough_of(1),
     ],
 )
 def color_management_node(
@@ -245,16 +241,13 @@ def color_management_node(
     black_point_compensation: bool,
     high_quality: bool,
     skip_if_no_profile: bool,
-    skip_node: bool,
 ) -> tuple[np.ndarray, IccProfileData]:
     has_profile = image_profile is not None and image_profile.size > 0
     # the profile that a skipped image keeps: its own, or none
     own_profile = image_profile if has_profile else IccProfileData()
 
-    # Skipping is decided first, so a skipped node never fails (e.g. because of an
+    # Skipping is decided first, so a skipped image never fails (e.g. because of an
     # ICC file that was not selected) and does not do any work.
-    if skip_node:
-        return img, own_profile
     if mode == ColorMode.ASSIGN and skip_if_has_profile and has_profile:
         return img, own_profile
     if mode == ColorMode.CONVERT and skip_if_no_profile and not has_profile:
